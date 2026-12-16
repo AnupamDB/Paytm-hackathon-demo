@@ -1,0 +1,61 @@
+{
+ "us-tuition.pdf": {
+  "university_name": "University of Example",
+  "student_name": "Ananya Rao",
+  "invoice_number": "INV-2027-001",
+  "amount_due": "15000.00",
+  "currency": "USD",
+  "due_date": "2027-01-15",
+  "beneficiary_name": "University of Example",
+  "swift_bic": "EXMPUS33",
+  "account_number": "000987654321",
+  "payment_reference": "INV-2027-001"
+ },
+ "uk-tuition.pdf": {
+  "student_name": "Aarav Mehta",
+  "student_id": "20418837",
+  "invoice_number": "NBU-2027-00418",
+  "amount_due": "19500.00",
+  "currency": "GBP",
+  "due_date": "2027-01-25",
+  "beneficiary_name": "Northbridge University Fees",
+  "swift_bic": "EXMPGB2L",
+  "iban": "GB85EXMP00000012345678",
+  "payment_reference": "20418837-FEES"
+ },
+ "us-statement.pdf": {
+  "student_name": "Diya Krishnan",
+  "student_id": "L00913442",
+  "invoice_number": "LSU-88213",
+  "amount_due": "22550.00",
+  "currency": "USD",
+  "due_date": "2027-01-10",
+  "beneficiary_name": "Lakeshore State University Bursar",
+  "swift_bic": "EXMPUS33",
+  "account_number": "000123456789",
+  "payment_reference": "L00913442 SP27"
+ },
+ "germany-wrong-iban.pdf": {
+  "student_name": "Kabir Singh",
+  "student_id": "7719023",
+  "invoice_number": "HB-5521",
+  "amount_due": "11904.00",
+  "currency": "EUR",
+  "due_date": "2027-01-18",
+  "beneficiary_name": "Hochschule Beispielstadt",
+  "swift_bic": "EXMPDEFF",
+  "iban": "DE79000000001234567891"
+ },
+ "australia-photo.png": {
+  "student_name": "Meera Iyer",
+  "student_id": "S4410926",
+  "invoice_number": "SCI-30077",
+  "amount_due": "16800.00",
+  "currency": "AUD",
+  "due_date": "2026-12-28",
+  "beneficiary_name": "Southern Cross Institute",
+  "swift_bic": "EXMPAU2S",
+  "account_number": "12345678",
+  "payment_reference": "S4410926"
+ }
+}

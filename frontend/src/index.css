@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI", system-ui, sans-serif;
+  --color-ink: #16241f;
+  --color-soft: #56665f;
+  --color-line: #d5ddd9;
+  --color-edge: #9fb0a9;
+  --color-page: #eef2f0;
+  --color-brand: #0b5d4b;
+  --color-brand-dark: #084a3c;
+  --color-brand-pale: #e2f0eb;
+  --color-warn: #8a5200;
+  --color-warn-pale: #fdf1dc;
+  --color-bad: #a32a1c;
+  --color-bad-pale: #fbe8e5;
+}
+
+@layer base {
+  body { @apply bg-page text-ink; }
+  button:not(:disabled), select, label:has(input[type="checkbox"], input[type="file"]) { cursor: pointer; }
+  :focus-visible { outline: 3px solid #e0a030; outline-offset: 2px; }
+}

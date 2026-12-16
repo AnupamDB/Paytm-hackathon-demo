@@ -1,0 +1,75 @@
+# EduForex AI
+
+Hackathon prototype by BytePair (Anupam Dev Burman and Vanshika). It takes an Indian student from a university fee invoice to being ready to pay: profile, invoice, cost, documents, plan, then a simulated payment. It never holds or sends money.
+
+## Run it
+
+Put your Groq key in `.env` first (copy `.env.example`). Then either:
+
+**Docker** (includes Tesseract OCR)
+
+```
+docker compose up --build
+```
+
+**Without Docker**
+
+```
+pip install -r requirements.txt
+npm --prefix frontend install
+npm --prefix frontend run build
+python -m uvicorn app.main:app --port 8000
+```
+
+Open http://localhost:8000. While changing the frontend, also run `npm --prefix frontend run dev` and open the address it prints.
+
+Without a key, simple PDF invoices still work and the assistant gives saved answers. Photos then need Tesseract. To run Qwen locally through Ollama instead of Groq, see `.env.example`.
+
+## Three-minute demo
+
+1. **Profile:** press "Use the demo student" (Ananya from Mumbai, MS Computer Science in the US).
+2. **Invoice:** choose the "US tuition, $15,000" sample. Compare the fields with the invoice beside them and confirm.
+3. **Cost:** three simulated quotes. Most of the extra cost is hidden in the exchange rate. Choose one.
+4. **Documents:** press "Check all sample documents", then "Expired passport" to show a problem being caught. Press "Check all sample documents" again to fix it, and tick the bank details check by hand.
+5. **Plan:** the summary and next steps update. Download the PDF report.
+6. **Payment:** create the simulated payment, then press "Try paying this invoice again". The duplicate is stopped.
+7. If time allows, upload "Invoice with a wrong IBAN": the mistake is caught before any money moves.
+
+## Who does what
+
+| Module | AI (Qwen) does | Fixed code does |
+|---|---|---|
+| Document intelligence, `extract.py` | Copies printed text from the invoice | Reads amounts and dates, checks IBAN and SWIFT codes, highlights values not found in the document |
+| Forex intelligence, `calc.py`, `assistant.py` | Explains the difference between quotes | All money maths, in exact decimals |
+| Document checks, `documents.py` | Recognises the document and copies names, dates and the signature line | Compares them with the plan and decides pass, check or problem |
+| Payment readiness, `plan.py` | Writes a short summary | Finds problems, builds the checklist and dates, decides "ready" |
+| Payments, `payments.py` | Nothing | State machine, idempotency keys, duplicate detection |
+
+The AI never sets a cost, a status or a payment step. Figures of 1,000 or more that it did not get from the plan are flagged. Questions are sent without names or account details, but reading an invoice sends the whole invoice to the AI service.
+
+**Document checks use made-up documents only.** The server accepts only PDFs that contain the words "MADE-UP DEMO DOCUMENT", and checks this before anything is sent to the AI. Files are never saved; only the copied names, dates and similar details are kept. A pass means the details match, not that a document is genuine. Samples are in `samples/documents`.
+
+**Duplicate protection.** Repeating a request with the same idempotency key returns the first payment. A new request for the same bill (account, invoice number, currency and amount) is refused, even if the file is uploaded again. A database unique index enforces this when requests arrive together.
+
+## What is real and what is not
+
+- **Real:** exchange rates (European Central Bank, through Frankfurter) and the tax rules below.
+- **Made up:** the three providers, their margins and fees, the sample invoices and documents, and every payment.
+
+Rules used, checked December 2026. Have a tax adviser confirm them before a pilot.
+
+- TCS: 2% of the part above Rs 10 lakh per payer per year, nil for education loans.
+- GST on conversion: slab method, CGST Rule 32(2)(b). Banks may choose a different method.
+- LRS: US$250,000 per person per year, PAN mandatory. RBI's FAQ does not list education documents, so the app marks the others as "commonly requested".
+
+## Before real users
+
+Access is a random token kept in the browser, with no password or account recovery. Data in SQLite is not encrypted. Both need replacing before a pilot. PyMuPDF is licensed under AGPL, so check licensing before a closed-source release.
+
+## Test and measure
+
+```
+python -m unittest                    # run from the project folder
+python scripts/measure_accuracy.py    # field accuracy against the 90% pilot target
+python scripts/make_samples.py        # refresh the samples when their due dates pass
+```
