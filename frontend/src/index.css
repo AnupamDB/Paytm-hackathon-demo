@@ -1,23 +1,38 @@
 @import "tailwindcss";
+@import "@fontsource-variable/hanken-grotesk";
 
 @theme {
-  --font-sans: "Segoe UI", system-ui, sans-serif;
-  --color-ink: #16241f;
-  --color-soft: #56665f;
-  --color-line: #d5ddd9;
-  --color-edge: #9fb0a9;
-  --color-page: #eef2f0;
-  --color-brand: #0b5d4b;
-  --color-brand-dark: #084a3c;
-  --color-brand-pale: #e2f0eb;
+  --font-sans: "Hanken Grotesk Variable", "Segoe UI", "Nirmala UI", system-ui, sans-serif;
+  --color-ink: #12182b;
+  --color-soft: #545c72;
+  --color-line: #e3e6ed;
+  --color-edge: #8b93a7;
+  --color-page: #f4f5f8;
+  --color-brand: #1746d1;
+  --color-brand-dark: #1038ad;
+  --color-brand-pale: #ebf0ff;
+  --color-sun: #ffc93c;
+  --color-ok: #0b7a4b;
+  --color-ok-pale: #e7f6ee;
   --color-warn: #8a5200;
-  --color-warn-pale: #fdf1dc;
-  --color-bad: #a32a1c;
-  --color-bad-pale: #fbe8e5;
+  --color-warn-pale: #fff3d9;
+  --color-bad: #b3261e;
+  --color-bad-pale: #fdebe9;
 }
 
 @layer base {
-  body { @apply bg-page text-ink; }
-  button:not(:disabled), select, label:has(input[type="checkbox"], input[type="file"]) { cursor: pointer; }
-  :focus-visible { outline: 3px solid #e0a030; outline-offset: 2px; }
+  html { color-scheme: light; scroll-padding-block: 80px; }
+  body { @apply bg-white text-ink; line-height: 1.5; }
+  h1:focus { outline: none; box-shadow: none; }
+  button:not(:disabled), select, label:has(input[type="checkbox"], input[type="file"], input[type="radio"]) { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--color-sun); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-ink); }
+  @media (prefers-reduced-motion: no-preference) {
+    button, label, input, select { transition: background-color .15s, border-color .15s; }
+  }
+}
+
+/* Reaches both screen edges from inside the centred column. */
+@utility full-bleed {
+  box-shadow: 0 0 0 100vmax var(--color-white);
+  clip-path: inset(-1px -100vmax 0);
 }

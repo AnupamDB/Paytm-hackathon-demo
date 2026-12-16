@@ -11,6 +11,7 @@ FACTS = """\
 - GST is 18% of a small taxable value set by slabs, not 18% of the amount sent. GST also applies to the bank's fee.
 - Forex margin is the gap between the mid-market rate and the rate the provider gives. It is a real cost even when the fee is zero.
 - Overseas correspondent banks can deduct charges on the way. Ask the provider for the "OUR" charge option so the university gets the full amount.
+- Only PAN and Form A2 are required under RBI rules. Banks commonly ask for the other documents on the checklist, so never call those mandatory.
 - Fraudsters send fake invoices with changed bank details. Confirm account details on the university's official portal before paying.
 - EduForex AI plans payments only. It does not hold or send money. The provider quotes are made-up demo quotes."""
 
@@ -39,7 +40,9 @@ def describe(plan: dict | None) -> str:
     """The plan in words. Names and account details are left out, so they are not sent with questions."""
     if not plan:
         return "No plan yet. The user has not entered an invoice amount."
-    rows = [f"Invoice: {plan['currency']} {plan['amount']:,}. Funding: {plan['funding']}.",
+    status = {"fix": "NOT READY, there are problems to fix", "pending": "NOT READY, steps are pending",
+              "ready": "preparation complete, the bank decides next"}[plan["status"]]
+    rows = [f"Preparation status: {status}.", f"Invoice: {plan['currency']} {plan['amount']:,}. Funding: {plan['funding']}.",
             f"Mid-market rate: 1 {plan['currency']} = Rs {plan['mid_rate']} on {plan['rate_date']}."]
     for q in plan["quotes"]:
         rows.append(f"{q['provider']}: rate {q['rate']}, total cost {inr(q['cost'])} (converted {inr(q['converted'])}, "
@@ -113,7 +116,7 @@ def summarise(plan: dict, language: str) -> dict:
     """A short personal summary. If the AI adds its own figures, the rule-based text is used instead."""
     context = describe(plan)
     prompt = ("In 2 to 4 sentences, tell me where my payment preparation stands, "
-              "what to do first and why, and by which date.")
+              "what to do first, and by which date. Do not explain why a document is needed or call it mandatory.")
     try:
         text = llm.chat([{"role": "system", "content": SYSTEM.format(language=language, facts=FACTS, plan=context)},
                          {"role": "user", "content": prompt}])

@@ -21,7 +21,7 @@ export default function Explain({ question, label, version }) {
   return (
     <div className="mt-4">
       {state.text
-        ? <p role="status" className="rounded-md bg-page px-4 py-3 whitespace-pre-wrap">{state.text}<span className="mt-1 block text-sm text-warn">{state.note}</span></p>
+        ? <p role="status" className="rounded-lg bg-page px-4 py-3 whitespace-pre-wrap">{state.text}<span className="mt-1 block text-sm text-warn">{state.note}</span></p>
         : <Button disabled={state.busy} onClick={run}>{state.busy ? "Thinking…" : label}</Button>}
     </div>
   );

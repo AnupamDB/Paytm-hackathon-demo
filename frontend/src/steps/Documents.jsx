@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { change, num } from "../api";
-import { Button, Card, Heading, Message } from "../ui";
+import { Actions, Button, Heading, Message, Section } from "../ui";
 import Explain from "../Explain";
 import Upload from "./Upload";
 
@@ -15,27 +15,27 @@ export function Issues({ issues }) {
   return issues.map((i) => <Message key={i.text} tone={i.level === "fix" ? "bad" : "warn"}><b>{i.level === "fix" ? "Fix: " : "Check: "}</b>{i.text}</Message>);
 }
 
-const MARKS = { ok: ["✓", "text-brand", "Passed"], check: ["!", "text-warn", "Check"], fix: ["✗", "text-bad", "Problem"] };
+const MARKS = { ok: ["✓", "text-ok", "Passed"], check: ["!", "text-warn", "Check"], fix: ["✗", "text-bad", "Problem"] };
 
 function Item({ item, ticked, locked, auto, onToggle, onRemove, children }) {
   const { check } = item;
   const bad = check?.status === "fix";
   const fixed = locked || auto || bad || check?.status === "passed";
   const Row = fixed ? "div" : "label";
-  const look = bad ? "border-bad bg-bad-pale" : ticked ? "border-brand bg-brand-pale" : "border-edge bg-white";
+  const look = bad ? "border-bad bg-bad-pale" : ticked ? "border-ok/40 bg-ok-pale" : "border-edge bg-white";
   return (
-    <li className={`rounded-md border ${look} ${fixed ? "" : "hover:border-brand"}`}>
+    <li className={`rounded-lg border ${look} ${fixed ? "" : "hover:border-brand"}`}>
       <Row className="flex gap-3 p-3">
         {fixed
-          ? <span aria-hidden="true" className={`w-6 flex-none text-center font-semibold ${bad ? "text-bad" : "text-brand"}`}>{bad ? "✗" : ticked ? "✓" : "–"}</span>
-          : <input type="checkbox" className="size-6 flex-none accent-brand" checked={ticked} onChange={onToggle} />}
+          ? <span aria-hidden="true" className={`w-6 flex-none text-center font-semibold ${bad ? "text-bad" : "text-ok"}`}>{bad ? "✗" : ticked ? "✓" : "–"}</span>
+          : <input type="checkbox" className="size-6 flex-none accent-ok" checked={ticked} onChange={onToggle} />}
         <span className="min-w-0 flex-1">
-          {item.name}
+          <span className="font-medium">{item.name}</span>
           <span className="block text-sm text-soft">{item.why}</span>
           {children}
         </span>
-        {auto ? <span className="flex-none text-sm text-brand">Ticked for you</span>
-          : check ? <span className={`flex-none text-sm ${bad ? "text-bad" : check.status === "check" ? "text-warn" : "text-brand"}`}>
+        {auto ? <span className="flex-none text-sm text-ok">Ticked for you</span>
+          : check ? <span className={`flex-none text-sm ${bad ? "text-bad" : check.status === "check" ? "text-warn" : "text-ok"}`}>
             {bad ? "Problem found" : check.status === "check" ? "Look at this, then tick" : check.engine === "ai" ? "Read by AI, passed" : "Passed"}</span>
           : fixed && <span className="sr-only">{ticked ? "Ready" : "Not ready"}</span>}
       </Row>
@@ -53,7 +53,7 @@ function Item({ item, ticked, locked, auto, onToggle, onRemove, children }) {
   );
 }
 
-export default function Documents({ journey, setJourney, status, next, goToPayment }) {
+export default function Documents({ journey, setJourney, status, next, back, goToPayment }) {
   const { invoice, plan, payment } = journey;
   const { payer } = invoice.settings;
   const [ready, setReady] = useState(plan.checklist.filter((d) => d.ticked).map((d) => d.id)); // ticked by hand
@@ -87,25 +87,25 @@ export default function Documents({ journey, setJourney, status, next, goToPayme
         Your bank makes the official check later.
       </Heading>
       {locked && (
-        <div className="mb-5 rounded-lg bg-warn-pale p-4">
+        <div className="mb-6 rounded-lg bg-warn-pale p-4">
           <p><b>This list is locked</b> because you already created a simulated payment for this invoice. {canCancel
             ? "To change the list, cancel that payment first."
             : "That payment has been submitted, so the list can no longer change."}</p>
           <Button className="mt-3" onClick={goToPayment}>Go to the payment</Button>
         </div>
       )}
-      {plan.issues.length > 0 && <Card title="Problems found in the invoice"><Issues issues={plan.issues} /></Card>}
+      {plan.issues.length > 0 && <Section title="Problems found in the invoice"><Issues issues={plan.issues} /></Section>}
       {!locked && <Upload invoiceId={invoice.id} payer={payer} funding={invoice.settings.funding} status={status} onChange={uploaded} busy={busy} setBusy={setBusy} />}
-      <Card title={done === total ? `All ${total} items are ready` : `${done} of ${total} items ready`}>
+      <Section title={done === total ? `All ${total} items are ready` : `${done} of ${total} items ready`}>
         <div aria-hidden="true" className="mb-5 h-2 overflow-hidden rounded-full bg-line">
-          <div className="h-full bg-brand" style={{ width: `${(done / total) * 100}%` }} />
+          <div className="h-full bg-ok" style={{ width: `${(done / total) * 100}%` }} />
         </div>
         {locked ? <p className="mb-5">Paying: {PAYERS.find(([id]) => id === payer)[1]}</p> : (
           <fieldset disabled={!!busy} className="mb-5">
             <legend className="mb-2">Who is paying?</legend>
             <div className="flex flex-wrap gap-2">
               {PAYERS.map(([id, name]) => (
-                <label key={id} className={`flex cursor-pointer items-center gap-2 rounded-md border px-4 py-2 ${payer === id ? "border-brand bg-brand-pale" : "border-edge hover:border-brand"}`}>
+                <label key={id} className={`flex cursor-pointer items-center gap-2 min-h-12 rounded-lg border px-4 ${payer === id ? "border-brand bg-brand-pale" : "border-edge hover:border-brand"}`}>
                   <input type="radio" name="payer" className="size-4.5 accent-brand" checked={payer === id} onChange={() => update(ready, id)} />{name}
                 </label>
               ))}
@@ -117,11 +117,11 @@ export default function Documents({ journey, setJourney, status, next, goToPayme
           const items = plan.checklist.filter((d) => d.source === source);
           const left = items.filter((d) => !isReady(d) && !d.check);
           return (
-            <section key={source} className="mb-6">
+            <section key={source} className="mb-8">
               <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
-                <div><h3 className="font-semibold">{title}</h3><p className="text-sm text-soft">{note}</p></div>
+                <div><h3 className="text-lg font-semibold">{title}</h3><p className="text-[15px] text-soft">{note}</p></div>
                 {!locked && source !== "Safety" && left.length > 1 && (
-                  <Button onClick={() => update([...ready, ...left.map((d) => d.id)])}>I have all of these</Button>
+                  <Button small onClick={() => update([...ready, ...left.map((d) => d.id)])}>I have all of these</Button>
                 )}
               </div>
               <ul className="grid gap-2">
@@ -145,9 +145,10 @@ export default function Documents({ journey, setJourney, status, next, goToPayme
         <Message tone="bad">{error}</Message>
         <p className="mb-3 text-sm text-soft">Yearly LRS limit: about US${num(Math.round(plan.lrs.total_usd))} of US$250,000 used, including this payment.</p>
         <Explain question="Why are the pending checklist documents needed, and what should I get first?" label="Explain why these are needed" version={ready.join()} />
-      </Card>
-      <Button primary onClick={next}>Continue to your plan</Button>
-      {done < total && <p className="mt-2 text-sm text-soft">You can continue now and tick the rest later. Payment opens when every item is ready.</p>}
+      </Section>
+      <Actions back={back} hint={done < total && "You can tick the rest later. Payment opens when every item is ready."}>
+        <Button primary onClick={next}>Continue to your plan</Button>
+      </Actions>
     </>
   );
 }

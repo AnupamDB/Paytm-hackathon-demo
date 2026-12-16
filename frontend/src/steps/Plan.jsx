@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { change, day, download, inr, num } from "../api";
-import { Button, Card, Heading, Message } from "../ui";
+import { change, day, download } from "../api";
+import { Actions, Button, Heading, Message, Section } from "../ui";
 
-const STATUS = { fix: ["Not ready. There are problems to fix.", "bad"], pending: ["Not ready. Some steps are still pending.", "warn"],
-  ready: ["Ready to take to your bank. The bank makes the final checks and decision.", "good"] };
+const STATUS = { fix: ["Not ready: there are problems to fix", "bad"], pending: ["Not ready yet: some steps are pending", "warn"],
+  ready: ["Ready to take to your bank, which makes the final decision", "good"] };
+const PANEL = { good: "bg-ok-pale", warn: "bg-warn-pale", bad: "bg-bad-pale" };
 
-export default function Plan({ journey, setJourney, language, next }) {
+export default function Plan({ journey, setJourney, language, next, back }) {
   const { invoice, plan } = journey;
   const [error, setError] = useState("");
 
@@ -25,36 +26,44 @@ export default function Plan({ journey, setJourney, language, next }) {
   return (
     <>
       <Heading title="Your payment plan">
-        {plan.currency} {num(plan.amount)}{plan.due_date && `, due ${day(plan.due_date)}`}
-        {plan.chosen && `. About ${inr(plan.chosen.cash_needed)} needed on the day with ${plan.chosen.provider}`}.
+        {plan.chosen ? `Paying with ${plan.chosen.provider}.` : "No provider chosen yet."} Keep this page as your guide until the university confirms.
       </Heading>
-      <Message tone={tone}>{text}</Message>
-      <Card title="Where you stand">
-        <p className="whitespace-pre-wrap">{invoice.summary?.text || "Writing your summary…"}</p>
+      <div className={`mb-8 rounded-xl p-5 sm:p-6 ${PANEL[tone]}`}>
+        <h2 className="text-xl font-semibold">{text}</h2>
+        <p className="mt-2 max-w-[70ch] text-lg whitespace-pre-wrap">{invoice.summary?.text || "Writing your summary…"}</p>
         {invoice.summary && <p className="mt-2 text-sm text-soft">{invoice.summary.ai ? "Written by AI from your plan." : "Written by fixed rules, without AI."}</p>}
-      </Card>
-      <Card title="What to do next">
-        <ol className="list-decimal space-y-2 pl-5">{plan.next_steps.map((s) => <li key={s}>{s}</li>)}</ol>
-      </Card>
-      {plan.timeline.length > 0 && (
-        <Card title="Dates">
-          <ul>
-            {plan.timeline.map((s) => (
-              <li key={s.name} className="grid grid-cols-[110px_1fr] gap-3 border-t border-line py-2.5 sm:grid-cols-[140px_1fr]">
-                <time className="font-semibold">{day(s.date)}</time>
-                <span>{s.name}{s.late && <b className="text-bad"> (running late, do this today)</b>}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-sm text-soft">Dates skip weekends but not bank holidays.</p>
-        </Card>
-      )}
-      <Message tone="bad">{error}</Message>
-      <div className="flex flex-wrap gap-3">
-        <Button primary onClick={next}>Continue to payment</Button>
-        <Button onClick={() => save("report", "payment-report.pdf")}>Download report (PDF)</Button>
-        {plan.timeline.length > 0 && <Button onClick={() => save("calendar", "fee-payment.ics")}>Download calendar reminders</Button>}
       </div>
+      <div className="grid gap-x-12 @4xl:grid-cols-2">
+        <Section wide title="What to do next">
+          <ol className="space-y-3">
+            {plan.next_steps.map((s, i) => (
+              <li key={s} className="flex gap-3"><span className="grid size-7 flex-none place-items-center rounded-full bg-brand-pale text-sm font-semibold text-brand">{i + 1}</span>{s}</li>
+            ))}
+          </ol>
+        </Section>
+        {plan.timeline.length > 0 && (
+          <Section wide title="Dates">
+            <ol>
+              {plan.timeline.map((s, i) => (
+                <li key={s.name} className="relative flex gap-4 pb-5 last:pb-0">
+                  {i < plan.timeline.length - 1 && <span aria-hidden="true" className="absolute top-3 left-[7px] h-full w-0.5 bg-line" />}
+                  <span aria-hidden="true" className={`relative mt-1 size-4 flex-none rounded-full border-2 ${s.late ? "border-bad bg-bad" : i === plan.timeline.length - 1 ? "border-brand bg-brand" : "border-brand bg-white"}`} />
+                  <span><time className="block font-semibold tabular-nums">{day(s.date)}</time>{s.name}{s.late && <b className="text-bad"> (running late, do this today)</b>}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-4 text-sm text-soft">Dates skip weekends but not bank holidays.</p>
+          </Section>
+        )}
+      </div>
+      <Section title="Take it with you" note="For your bank visit and your calendar.">
+        <div className="flex flex-wrap gap-3">
+          <Button onClick={() => save("report", "payment-report.pdf")}>Download report (PDF)</Button>
+          {plan.timeline.length > 0 && <Button onClick={() => save("calendar", "fee-payment.ics")}>Download calendar reminders</Button>}
+        </div>
+        <Message tone="bad">{error}</Message>
+      </Section>
+      <Actions back={back}><Button primary onClick={next}>Continue to payment</Button></Actions>
     </>
   );
 }

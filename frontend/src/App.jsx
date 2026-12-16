@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { change, hasToken, request, setToken } from "./api";
 import Assistant from "./Assistant";
+import Route from "./Route";
 import Documents from "./steps/Documents";
 import Forex from "./steps/Forex";
 import Invoice from "./steps/Invoice";
@@ -19,6 +20,7 @@ export default function App() {
   const [language, setLanguage] = useState("English");
   const [loading, setLoading] = useState(hasToken());
   const [error, setError] = useState("");
+  const [asking, setAsking] = useState(false);
 
   const { invoice, plan, payment } = journey ?? {};
   const done = [!!journey, !!plan, !!plan?.chosen, !!plan && plan.status !== "fix" && !plan.checklist.some((d) => !d.ready),
@@ -34,6 +36,11 @@ export default function App() {
   }, []);
 
   const go = (n) => { setStep(n); window.scrollTo(0, 0); };
+  const shown = useRef(step);
+  useEffect(() => {  // move keyboard and screen-reader users to the new step
+    if (shown.current !== step) document.querySelector("main h1")?.focus({ preventScroll: true });
+    shown.current = step;
+  }, [step]);
 
   async function saveProfile(profile) {
     if (journey) return setJourney(await change("PUT", "/api/students/me", profile));
@@ -52,7 +59,7 @@ export default function App() {
     } catch (e) { setError(e.message); }
   }
 
-  const common = { journey, setJourney, next: () => go(step + 1) };
+  const common = { journey, setJourney, next: () => go(step + 1), back: () => go(step - 1) };
   const screens = [
     () => <Profile key={journey ? "edit" : "new"} student={journey?.student} save={saveProfile} next={common.next} />,
     () => <Invoice {...common} status={status} preview={preview} setPreview={setPreview} />,
@@ -63,34 +70,35 @@ export default function App() {
   ];
 
   return (
-    <>
-      <header className="flex flex-wrap items-baseline gap-x-5 gap-y-1 bg-brand px-5 py-3.5 text-white">
-        <strong className="text-lg">EduForex AI</strong>
-        <span>Plans your payment. Never holds or sends money.</span>
-        {journey && <span className="ml-auto flex gap-4 text-sm">{journey.student.name}<button className="underline" onClick={deleteAll}>Delete my data</button></span>}
+    <div className={asking ? "lg:pr-[400px]" : ""}>
+      <header className="sticky top-0 z-20 bg-brand-dark text-white">
+        <div className="mx-auto flex h-16 max-w-[1120px] items-center gap-3 px-4 sm:px-6">
+          <strong className="text-xl tracking-tight">EduForex AI</strong>
+          {journey && (
+            <div className="ml-auto flex items-center gap-2 sm:gap-3">
+              <select aria-label="Language for AI answers" value={language} onChange={(e) => setLanguage(e.target.value)}
+                className="h-11 rounded-lg border border-white/50 bg-brand-dark px-2">
+                <option>English</option><option>Hindi</option><option>Hinglish</option>
+              </select>
+              <button aria-expanded={asking} onClick={() => setAsking(!asking)} className="h-11 rounded-lg bg-white px-4 font-semibold text-brand hover:bg-brand-pale">
+                Ask<span className="max-sm:hidden"> a question</span>
+              </button>
+            </div>
+          )}
+        </div>
       </header>
-      <div className={`mx-auto grid max-w-[1400px] items-start gap-5 p-3 sm:p-5 ${journey ? "lg:grid-cols-[170px_minmax(0,1fr)] xl:grid-cols-[170px_minmax(0,1fr)_320px]" : "max-w-4xl!"}`}>
-        {journey && (
-          <nav aria-label="Steps" className="lg:sticky lg:top-5">
-            <ol className="grid grid-cols-3 gap-1 sm:grid-cols-6 lg:grid-cols-1">
-              {STEPS.map((name, i) => (
-                <li key={name}>
-                  <button disabled={i > 1 && !plan} aria-current={i === step ? "step" : undefined} onClick={() => go(i)}
-                    className={`w-full rounded-md px-3 py-2 text-left disabled:opacity-45 ${i === step ? "bg-white font-semibold shadow-sm" : "hover:bg-white/60"}`}>
-                    <span aria-hidden="true" className={`mr-2 ${done[i] ? "text-brand" : "text-soft"}`}>{done[i] ? "✓" : i + 1}</span>{name}
-                    {done[i] && <span className="sr-only"> (done)</span>}
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </nav>
-        )}
-        <main className="min-w-0">
-          <Message tone="bad">{error}</Message>
-          {!loading && !error && (step < 2 || plan ? screens[step]() : screens[1]())}
-        </main>
-        {journey && <div className="min-w-0 lg:col-start-2 xl:col-start-3 xl:row-start-1 xl:h-full"><Assistant language={language} setLanguage={setLanguage} /></div>}
-      </div>
-    </>
+      <Route journey={journey} steps={STEPS} step={step} done={done} go={go} />
+      <main className="@container mx-auto min-h-[50vh] max-w-[1120px] px-4 sm:px-6">
+        <Message tone="bad">{error}</Message>
+        {!loading && !error && (step < 2 || plan ? screens[step]() : screens[1]())}
+      </main>
+      <footer className="border-t border-line bg-page">
+        <div className="mx-auto flex max-w-[1120px] flex-wrap justify-between gap-x-6 gap-y-2 px-4 py-5 text-[15px] text-soft sm:px-6">
+          <p>EduForex AI plans your payment. It never holds or sends money.</p>
+          {journey && <button className="text-brand underline" onClick={deleteAll}>Delete my data</button>}
+        </div>
+      </footer>
+      {journey && <Assistant language={language} open={asking} close={() => setAsking(false)} />}
+    </div>
   );
 }

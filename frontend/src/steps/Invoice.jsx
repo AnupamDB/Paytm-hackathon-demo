@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { change, request } from "../api";
-import { Button, Card, CURRENCIES, Field, Heading, Message, control } from "../ui";
+import { Actions, Button, CURRENCIES, Field, Heading, Message, Section, control } from "../ui";
 
 const SAMPLES = [["us-tuition.pdf", "US tuition, $15,000"], ["uk-tuition.pdf", "UK tuition"], ["us-statement.pdf", "Table-style statement"],
   ["germany-wrong-iban.pdf", "Invoice with a wrong IBAN"], ["australia-photo.png", "Photo of an invoice"]];
@@ -25,7 +25,7 @@ function DetailsForm({ invoice, locked, setJourney, next }) {
   }
 
   return (
-    <form onSubmit={confirm} autoComplete="off">
+    <form id="details" onSubmit={confirm} autoComplete="off">
       <fieldset disabled={locked} className="grid items-start gap-4 sm:grid-cols-2">
         {FIELDS.map(([name, label, source = name]) => {
           const field = found?.[source];
@@ -45,14 +45,12 @@ function DetailsForm({ invoice, locked, setJourney, next }) {
         })}
       </fieldset>
       <Message tone="bad">{error}</Message>
-      {locked
-        ? <Message>This invoice has a simulated payment, so its details are locked.</Message>
-        : <Button primary type="submit" className="mt-5">I checked these details. Continue</Button>}
+      {locked && <Message tone="info">This invoice has a simulated payment, so its details are locked.</Message>}
     </form>
   );
 }
 
-export default function Invoice({ journey, setJourney, status, preview, setPreview, next }) {
+export default function Invoice({ journey, setJourney, status, preview, setPreview, next, back }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [over, setOver] = useState(false);
@@ -86,45 +84,50 @@ export default function Invoice({ journey, setJourney, status, preview, setPrevi
   return (
     <>
       <Heading title="Add your university invoice">Upload it, then compare what was read with the original.</Heading>
-      <Card>
+      <Section title="Upload" note="PDF or photo, up to 8 MB.">
         <label
           onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={(e) => { e.preventDefault(); setOver(false); upload(e.dataTransfer.files[0]); }}
-          className={`block rounded-lg border-2 border-dashed px-5 py-7 focus-within:outline-3 focus-within:outline-[#e0a030] ${over ? "border-brand bg-brand-pale" : "border-edge hover:border-brand"}`}>
+          className={`block rounded-xl border-2 border-dashed px-5 py-8 text-center text-lg focus-within:outline-3 focus-within:outline-[#e0a030] ${over ? "border-brand bg-brand-pale" : "border-edge hover:border-brand"}`}>
           <input type="file" className="sr-only" accept=".pdf,image/png,image/jpeg,image/webp"
             onChange={(e) => { upload(e.target.files[0]); e.target.value = ""; }} />
-          <b className="text-brand underline">Choose an invoice</b> or drop it here. PDF or photo, up to 8 MB.
+          <b className="text-brand underline">Choose an invoice</b> or drop it here
         </label>
-        <p className="my-3 text-sm text-soft">
+        <p className="my-3 text-[15px] text-soft">
           {status && (status.ai ? `The invoice is sent to ${status.service} to be read. ` : "No AI key is set, so only simple invoices can be read. ")}
           The file is deleted from this server once it is read. The details you confirm are kept until you delete your data.
         </p>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          Try a sample:
-          {SAMPLES.map(([file, label]) => <Button key={file} disabled={!!busy} className="px-3! py-1!" onClick={() => sample(file)}>{label}</Button>)}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1">Or try a sample:</span>
+          {SAMPLES.map(([file, label]) => <Button key={file} disabled={!!busy} small onClick={() => sample(file)}>{label}</Button>)}
         </div>
-        <Message>{busy}</Message>
+        <Message tone="info">{busy}</Message>
         <Message tone="bad">{error}</Message>
-      </Card>
+      </Section>
       {invoice && !busy && (
-        <Card title="Payment details">
+        <Section wide title="Payment details" note={invoice.extraction && "Compare each field with the invoice. Correct anything that is wrong."}>
           <Message tone="warn">
             {!invoice.extraction ? "Type in the details from your invoice."
               : invoice.extraction.notice || (checks > 0 && `${checks} highlighted ${checks === 1 ? "field needs" : "fields need"} checking.`)}
           </Message>
-          <div className={shown ? "grid gap-5 lg:grid-cols-2" : ""}>
+          <div className={shown ? "grid gap-8 @4xl:grid-cols-2" : ""}>
             {shown && (
               <div>
                 {shown.image
                   ? <img src={shown.url} alt="Your invoice" className="w-full rounded border border-line" />
-                  : <iframe src={shown.url} title="Your invoice" className="hidden h-[560px] w-full rounded border border-line lg:block" />}
+                  : <iframe src={shown.url} title="Your invoice" className="hidden h-[620px] w-full rounded-lg border border-line @4xl:block" />}
                 <a href={shown.url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-brand underline">Open the invoice in a new tab</a>
               </div>
             )}
             <DetailsForm key={`${invoice.id}-${!!invoice.extraction}`} invoice={invoice} locked={!!journey.payment} setJourney={setJourney} next={next} />
           </div>
-        </Card>
+        </Section>
       )}
+      <Actions back={back}>
+        {invoice && !busy && (journey.payment
+          ? <Button primary onClick={next}>Continue</Button>
+          : <Button primary type="submit" form="details">I checked these details. Continue</Button>)}
+      </Actions>
     </>
   );
 }

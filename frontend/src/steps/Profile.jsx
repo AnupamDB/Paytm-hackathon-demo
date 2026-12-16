@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Card, CURRENCIES, Field, Heading, Message, control, grid } from "../ui";
+import { Actions, Button, CURRENCIES, Field, Heading, Message, Section, control } from "../ui";
 
 const COUNTRIES = {
   US: ["United States", "USD"], GB: ["United Kingdom", "GBP"], CA: ["Canada", "CAD"], AU: ["Australia", "AUD"],
@@ -30,32 +30,38 @@ export default function Profile({ student, save, next }) {
 
   return (
     <>
-      <Heading title={student ? "Your study plan" : "Get ready to pay your university fee"}>
-        {student ? "Your invoice is compared with these details." : "Tell us where you are going. Your invoice is checked against this later."}
+      <Heading title={student ? "Your study plan" : "Get ready to pay your university fee"}
+        aside={!student && <Button onClick={() => setForm(demo())}>Use the demo student</Button>}>
+        {student ? "Your invoice is compared with these details." : "Start with where you are going. Your invoice is checked against this."}
       </Heading>
-      <Card>
-        <form onSubmit={submit}>
-          <div className={grid}>
-            <Field label="Your full name, as on your passport"><input required maxLength={120} {...bind("name")} /></Field>
-            <Field label="City in India"><input maxLength={120} {...bind("city")} /></Field>
-            <Field label="Destination country">
+      <form id="profile" onSubmit={submit}>
+        <Section title="Student">
+          <div className="grid gap-4 sm:grid-cols-[3fr_2fr]">
+            <Field label="Full name, as on the passport"><input required maxLength={120} autoComplete="name" {...bind("name")} /></Field>
+            <Field label="City in India"><input maxLength={120} autoComplete="address-level2" {...bind("city")} /></Field>
+          </div>
+        </Section>
+        <Section title="Studies">
+          <div className="grid gap-4 sm:grid-cols-2 @4xl:grid-cols-[2fr_3fr_3fr]">
+            <Field label="Country">
               <select {...bind("destination")} onChange={(e) => setForm({ ...form, destination: e.target.value, fee_currency: COUNTRIES[e.target.value][1] })}>
                 {Object.entries(COUNTRIES).map(([code, [name]]) => <option key={code} value={code}>{name}</option>)}
               </select>
             </Field>
             <Field label="University"><input required maxLength={200} {...bind("university")} /></Field>
             <Field label="Course"><input maxLength={200} {...bind("course")} /></Field>
-            <Field label="Fee currency"><select {...bind("fee_currency")}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
-            <Field label="Expected tuition fee (optional)"><input inputMode="decimal" {...bind("expected_fee")} /></Field>
-            <Field label="Expected payment date (optional)"><input type="date" {...bind("expected_date")} /></Field>
           </div>
-          <Message tone="bad">{error}</Message>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Button primary type="submit">{student ? "Save and continue" : "Create profile"}</Button>
-            {!student && <Button onClick={() => setForm(demo())}>Use the demo student</Button>}
+        </Section>
+        <Section title="Fee" note="A rough idea is fine, or leave it empty.">
+          <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-4 sm:grid-cols-[6.5rem_2fr_2fr]">
+            <Field label="Currency"><select {...bind("fee_currency")}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
+            <Field label="Expected fee"><input inputMode="decimal" placeholder="15000" {...bind("expected_fee")} /></Field>
+            <Field label="Expected payment date" className="max-sm:col-span-2"><input type="date" {...bind("expected_date")} /></Field>
           </div>
-        </form>
-      </Card>
+        </Section>
+        <Message tone="bad">{error}</Message>
+      </form>
+      <Actions><Button primary type="submit" form="profile">{student ? "Save and continue" : "Create profile"}</Button></Actions>
     </>
   );
 }

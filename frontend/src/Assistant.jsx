@@ -4,11 +4,13 @@ import { Button } from "./ui";
 
 const IDEAS = ["Why is TCS charged, and do I get it back?", "What should I do next?", "How do I check the invoice is not fake?"];
 
-export default function Assistant({ language, setLanguage }) {
+export default function Assistant({ language, open, close }) {
   const [turns, setTurns] = useState([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const box = useRef(null);
+  const input = useRef(null);
+  useEffect(() => { if (open) input.current.focus(); }, [open]);
   useEffect(() => { box.current.scrollTop = box.current.scrollHeight; }, [turns, busy]);
 
   async function send(question) {
@@ -29,25 +31,29 @@ export default function Assistant({ language, setLanguage }) {
   }
 
   return (
-    <aside aria-label="Assistant" className="flex flex-col rounded-lg border border-line bg-white p-4 xl:sticky xl:top-5 xl:max-h-[calc(100vh-40px)]">
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <h2 className="text-lg font-semibold">Ask a question</h2>
-        <select aria-label="Answer language" value={language} onChange={(e) => setLanguage(e.target.value)} className="rounded-md border border-edge bg-white px-2 py-1 text-sm">
-          <option>English</option><option>Hindi</option><option>Hinglish</option>
-        </select>
+    <aside aria-label="Assistant" hidden={!open} onKeyDown={(e) => e.key === "Escape" && close()}
+      className={`${open ? "flex" : "hidden"} fixed inset-y-0 right-0 z-30 w-full flex-col border-l border-line bg-white sm:w-[400px]`}>
+      <div className="flex h-16 flex-none items-center justify-between border-b border-line px-5">
+        <h2 className="text-xl font-semibold">Ask a question</h2>
+        <Button small onClick={close}>Close</Button>
       </div>
-      <div ref={box} aria-live="polite" className="max-h-96 space-y-2 overflow-y-auto xl:max-h-none">
+      <div ref={box} aria-live="polite" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
+        {!turns.length && (
+          <>
+            <p className="text-soft">Answers use your own plan, in {language}. Try one of these:</p>
+            {IDEAS.map((q) => <Button key={q} className="w-full text-left" onClick={() => send(q)}>{q}</Button>)}
+          </>
+        )}
         {turns.map((t, i) => (
-          <p key={i} className={`rounded-lg px-3 py-2 text-[15px] whitespace-pre-wrap wrap-anywhere ${t.role === "user" ? "ml-8 bg-brand text-white" : "bg-page"}`}>
+          <p key={i} className={`w-fit rounded-2xl px-4 py-2.5 whitespace-pre-wrap wrap-anywhere ${t.role === "user" ? "ml-auto max-w-[85%] bg-brand text-white" : "bg-page"}`}>
             {t.content}{t.note && <span className="mt-1 block text-sm text-warn">{t.note}</span>}
           </p>
         ))}
-        {busy && <p className="rounded-lg bg-page px-3 py-2">Thinking…</p>}
+        {busy && <p className="w-fit rounded-2xl bg-page px-4 py-2.5">Thinking…</p>}
       </div>
-      {!turns.length && <div className="grid gap-1.5">{IDEAS.map((q) => <Button key={q} className="px-3! py-1.5! text-sm" onClick={() => send(q)}>{q}</Button>)}</div>}
-      <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-        <input aria-label="Question" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Type a question"
-          className="min-w-0 flex-1 rounded-md border border-edge px-3 py-2" />
+      <form className="flex flex-none gap-2 border-t border-line p-4" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+        <input ref={input} aria-label="Question" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="Type a question"
+          className="h-12 min-w-0 flex-1 rounded-lg border border-edge px-3.5" />
         <Button primary type="submit" disabled={busy}>Ask</Button>
       </form>
     </aside>

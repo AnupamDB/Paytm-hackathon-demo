@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { change, request } from "../api";
-import { Button, Card, Message } from "../ui";
+import { Button, Message, Section } from "../ui";
 
 const GOOD = ["passport", "pan-card", "form-a2", "offer-letter", "bank-statement"];
 const FAULTY = [["passport-expired", "Expired passport"], ["form-a2-unsigned", "Unsigned Form A2"], ["offer-letter-other-student", "Another student's offer letter"]];
@@ -36,26 +36,26 @@ export default function Upload({ invoiceId, payer, funding, status, onChange, bu
     ...(funding === "loan" ? ["loan-letter"] : []), ...(payer === "family" ? ["relationship"] : [])];
 
   return (
-    <Card title="Let the AI check your documents (optional)">
-      <Message tone="warn"><b>Use made-up documents only.</b> Never upload a real passport or PAN card. The app refuses any file without the words “MADE-UP DEMO DOCUMENT”.</Message>
+    <Section title="Let the AI check your documents" note="Optional. You can also tick the list by hand.">
+      <div className="-mt-3"><Message tone="warn"><b>Use made-up documents only.</b> Never upload a real passport or PAN card. The app refuses any file without the words “MADE-UP DEMO DOCUMENT”.</Message></div>
       <label
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); check([...e.dataTransfer.files]); }}
-        className={`block rounded-lg border-2 border-dashed px-5 py-6 focus-within:outline-3 focus-within:outline-[#e0a030] ${over ? "border-brand bg-brand-pale" : "border-edge hover:border-brand"}`}>
+        className={`block rounded-xl border-2 border-dashed px-5 py-8 text-center text-lg focus-within:outline-3 focus-within:outline-[#e0a030] ${over ? "border-brand bg-brand-pale" : "border-edge hover:border-brand"}`}>
         <input type="file" multiple disabled={!!busy} className="sr-only" accept=".pdf" onChange={(e) => { check([...e.target.files]); e.target.value = ""; }} />
-        <b className="text-brand underline">Choose PDFs</b> or drop them here, all together if you like. Each one is matched to your list.
+        <b className="text-brand underline">Choose PDFs</b> or drop them here, all at once if you like
       </label>
-      <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-        <Button primary disabled={!!busy} onClick={() => check(samples)}>Check all sample documents</Button>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Button small disabled={!!busy} className="border-brand! font-semibold text-brand" onClick={() => check(samples)}>Check all sample documents</Button>
         <span className="text-soft">or try a faulty one:</span>
-        {FAULTY.map(([file, label]) => <Button key={file} disabled={!!busy} className="px-3! py-1!" onClick={() => check([file])}>{label}</Button>)}
+        {FAULTY.map(([file, label]) => <Button key={file} disabled={!!busy} small onClick={() => check([file])}>{label}</Button>)}
       </div>
-      <Message>{busy || done}</Message>
+      <Message tone={busy ? "info" : "good"}>{busy || done}</Message>
       {errors.map((e) => <Message key={e} tone="bad">{e}</Message>)}
       <p className="mt-3 text-sm text-soft">
         {status && (status.ai ? `The text is sent to ${status.service} to be read. ` : "No AI key is set, so simple label matching is used. ")}
         Files are not saved, only the details needed for these checks. The samples belong to the demo student, Ananya Rao.
       </p>
-    </Card>
+    </Section>
   );
 }
