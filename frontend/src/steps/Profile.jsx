@@ -8,10 +8,10 @@ const COUNTRIES = {
   CH: ["Switzerland", "CHF"], SE: ["Sweden", "SEK"], JP: ["Japan", "JPY"],
 };
 const EMPTY = { name: "", city: "", destination: "US", university: "", course: "", expected_fee: "", fee_currency: "USD", expected_date: "" };
-const inThirtyDays = () => new Date(Date.now() + 30 * 864e5).toLocaleDateString("en-CA");
-const demo = () => ({
-  ...EMPTY, name: "Ananya Rao", city: "Mumbai", university: "University of Example", course: "MS Computer Science",
-  expected_fee: "15000", expected_date: inThirtyDays(),
+const inTwentyDays = () => new Date(Date.now() + 20 * 864e5).toLocaleDateString("en-CA");
+export const demo = () => ({
+  ...EMPTY, name: "Aarav Sharma", city: "Pune", university: "Example University", course: "MS Computer Science",
+  expected_fee: "15000", expected_date: inTwentyDays(),
 });
 
 export default function Profile({ student, save, next }) {
@@ -30,8 +30,7 @@ export default function Profile({ student, save, next }) {
 
   return (
     <>
-      <Heading title={student ? "Your study plan" : "Get ready to pay your university fee"}
-        aside={!student && <Button onClick={() => setForm(demo())}>Use the demo student</Button>}>
+      <Heading title={student ? "Your study plan" : "Or use your own details"}>
         {student ? "Your invoice is compared with these details." : "Start with where you are going. Your invoice is checked against this."}
       </Heading>
       <form id="profile" onSubmit={submit}>
@@ -61,7 +60,9 @@ export default function Profile({ student, save, next }) {
         </Section>
         <Message tone="bad">{error}</Message>
       </form>
-      <Actions><Button primary type="submit" form="profile">{student ? "Save and continue" : "Create profile"}</Button></Actions>
+      {student
+        ? <Actions><Button primary type="submit" form="profile">Save and continue</Button></Actions>
+        : <div className="pb-12"><Button primary type="submit" form="profile">Create profile</Button></div>}
     </>
   );
 }

@@ -36,3 +36,8 @@
   box-shadow: 0 0 0 100vmax var(--color-white);
   clip-path: inset(-1px -100vmax 0);
 }
+
+/* The hero's little plane follows the same curve as the dotted path. */
+.plane { offset-path: path("M 10 78 Q 140 -35 270 78"); offset-rotate: 0deg; animation: fly 5.5s ease-in-out infinite; }
+@keyframes fly { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@media (prefers-reduced-motion: reduce) { .plane { animation: none; offset-distance: 50%; } }

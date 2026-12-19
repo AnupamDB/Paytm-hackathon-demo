@@ -3,6 +3,7 @@ Every failure becomes LLMError so callers can fall back."""
 import json
 import os
 import re
+import time
 
 import httpx
 
@@ -11,6 +12,38 @@ GROQ = "https://api.groq.com/openai/v1"
 
 class LLMError(Exception):
     pass
+
+
+class KeyRejected(LLMError):
+    pass
+
+
+REJECTED = "The AI service rejected the API key. It may have expired."
+_skip_until = 0.0  # after a rejected key or a network failure the AI is skipped for a while, so screens stay fast
+_problem = ""
+
+
+def problem() -> str:
+    """What is wrong with the AI service right now, or an empty string."""
+    return _problem
+
+
+def _hold(seconds: float, reason: str = "") -> None:
+    global _skip_until, _problem
+    _skip_until = time.monotonic() + seconds
+    _problem = reason
+
+
+def check() -> None:
+    """Ask Groq once, at start-up, whether the key is accepted. Network trouble is not treated as a bad key."""
+    if not (available() and on_groq()):
+        return
+    try:
+        r = httpx.get(base_url() + "/models", headers={"Authorization": f"Bearer {key()}"}, timeout=30)
+    except httpx.HTTPError:
+        return
+    if r.status_code == 401:
+        _hold(600, REJECTED)
 
 
 def base_url() -> str:
@@ -48,9 +81,13 @@ def _call(model: str, messages: list, as_json: bool) -> str:
     try:
         r = httpx.post(base_url() + "/chat/completions", json=body, headers=headers, timeout=60)
     except httpx.HTTPError as e:
+        _hold(60)
         raise LLMError("The AI service could not be reached.") from e
+    if r.status_code == 401:
+        _hold(600, REJECTED)
+        raise KeyRejected(REJECTED)
     if r.status_code != 200:
-        reasons = {401: "The AI service rejected the API key.", 404: f"The model {model} is not available.",
+        reasons = {404: f"The model {model} is not available.",
                    429: "The AI service's rate limit was reached."}
         raise LLMError(reasons.get(r.status_code, f"The AI service returned error {r.status_code}."))
     try:
@@ -60,16 +97,21 @@ def _call(model: str, messages: list, as_json: bool) -> str:
     content = re.sub(r"<think>.*?</think>", "", content, flags=re.S).strip()
     if not content:
         raise LLMError("The AI reply was empty.")
+    _hold(0)  # it worked, so any earlier trouble is over
     return content
 
 
 def _first_success(messages: list, images: bool, as_json: bool, convert):
     if not available():
         raise LLMError("No Groq API key is set.")
+    if time.monotonic() < _skip_until:
+        raise LLMError(_problem or "The AI service was not working a moment ago.")
     error = None
     for model in models(images):
         try:
             return convert(_call(model, messages, as_json))
+        except KeyRejected:
+            raise  # the backup model needs the same key
         except LLMError as e:
             error = error or e
     raise error

@@ -82,7 +82,7 @@ export default function Documents({ journey, setJourney, status, next, back, goT
 
   return (
     <>
-      <Heading title="Check your paperwork">
+      <Heading who={["ai", "check", "bank"]} title="Check your paperwork">
         The student or the parent paying can tick this list by hand, or upload made-up documents for the AI to read.
         Your bank makes the official check later.
       </Heading>

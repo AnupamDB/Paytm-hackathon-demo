@@ -27,13 +27,13 @@ Without a key, simple PDF invoices still work and the assistant gives saved answ
 
 ## Three-minute demo
 
-1. **Profile:** press "Use the demo student" (Ananya from Mumbai, MS Computer Science in the US).
+1. **Landing:** press "Start Aarav's journey" (Aarav Sharma from Pune, a US$15,000 invoice due in 20 days).
 2. **Invoice:** choose the "US tuition, $15,000" sample. Compare the fields with the invoice beside them and confirm.
 3. **Cost:** three simulated quotes. Most of the extra cost is hidden in the exchange rate. Choose one.
 4. **Documents:** press "Check all sample documents", then "Expired passport" to show a problem being caught. Press "Check all sample documents" again to fix it, and tick the bank details check by hand.
 5. **Plan:** the summary and next steps update. Download the PDF report.
-6. **Payment:** create the simulated payment, then press "Try paying this invoice again". The duplicate is stopped.
-7. If time allows, upload "Invoice with a wrong IBAN": the mistake is caught before any money moves.
+6. **Payment:** create the simulated payment, review it and send it to the partner bank. Then open the **Bank officer's desk**: choose "Ask for changes" to show the student being sent back, or approve it and play the two partner updates. Back in the student's view, "Try paying this invoice again" shows the duplicate being stopped.
+7. **How we measure** (top right) lists each pilot metric as measured, by design, or still needing the pilot. Run `python scripts/make_proof.py` first to refresh the numbers.
 
 ## Who does what
 
@@ -43,7 +43,7 @@ Without a key, simple PDF invoices still work and the assistant gives saved answ
 | Forex intelligence, `calc.py`, `assistant.py` | Explains the difference between quotes | All money maths, in exact decimals |
 | Document checks, `documents.py` | Recognises the document and copies names, dates and the signature line | Compares them with the plan and decides pass, check or problem |
 | Payment readiness, `plan.py` | Writes a short summary | Finds problems, builds the checklist and dates, decides "ready" |
-| Payments, `payments.py` | Nothing | State machine, idempotency keys, duplicate detection |
+| Payments, `payments.py` | Nothing | State machine, idempotency keys, duplicate detection. The partner bank's decision is simulated by a person |
 
 The AI never sets a cost, a status or a payment step. Figures of 1,000 or more that it did not get from the plan are flagged. Questions are sent without names or account details, but reading an invoice sends the whole invoice to the AI service.
 

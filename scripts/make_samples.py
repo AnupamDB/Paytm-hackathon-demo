@@ -41,32 +41,32 @@ def column(rows, top=735):
 def main():
     OUT.mkdir(exist_ok=True)
     truth = {}
-    demo_due = TODAY + timedelta(days=30)
+    demo_due = TODAY + timedelta(days=20)
     uk_due, us_due, de_due, au_due = (TODAY + timedelta(days=d) for d in (40, 25, 33, 12))
     gb = iban("GB", "EXMP00000012345678")
     de = iban("DE", "000000001234567890")
     bad = de[:-1] + str((int(de[-1]) + 1) % 10)
 
-    pdf(OUT / "us-tuition.pdf", "University of Example (sample)", column([
-        "University: University of Example", "Invoice Number: INV-2027-001", "Student Name: Ananya Rao",
+    pdf(OUT / "us-tuition.pdf", "Example University (sample)", column([
+        "University: Example University", "Invoice Number: INV-2027-001", "Student Name: Aarav Sharma",
         "Student ID: UE-55120", "Course: MS Computer Science", "Amount Due: USD 15,000.00",
-        f"Due Date: {demo_due:%d %B %Y}", "Beneficiary Name: University of Example",
+        f"Due Date: {demo_due:%d %B %Y}", "Beneficiary Name: Example University",
         "Bank Name: Example National Bank", "SWIFT: EXMPUS33", "Routing Number: 000000000",
         "Account Number: 000987654321", "Payment Reference: INV-2027-001"]))
     truth["us-tuition.pdf"] = {
-        "university_name": "University of Example", "student_name": "Ananya Rao", "invoice_number": "INV-2027-001",
+        "university_name": "Example University", "student_name": "Aarav Sharma", "invoice_number": "INV-2027-001",
         "amount_due": "15000.00", "currency": "USD", "due_date": str(demo_due),
-        "beneficiary_name": "University of Example", "swift_bic": "EXMPUS33", "account_number": "000987654321",
+        "beneficiary_name": "Example University", "swift_bic": "EXMPUS33", "account_number": "000987654321",
         "payment_reference": "INV-2027-001"}
 
     pdf(OUT / "uk-tuition.pdf", "Northbridge University (sample)", column([
-        "Invoice Number: NBU-2027-00418", f"Invoice Date: {TODAY:%d %B %Y}", "Student Name: Aarav Mehta",
+        "Invoice Number: NBU-2027-00418", f"Invoice Date: {TODAY:%d %B %Y}", "Student Name: Rohan Mehta",
         "Student ID: 20418837", "Course: MSc Data Science, January 2027", "Tuition fee: GBP 24,500.00",
         "Scholarship: -GBP 3,000.00", "Deposit received: -GBP 2,000.00", "Amount Due: GBP 19,500.00",
         f"Payment Due Date: {uk_due:%d %B %Y}", "Beneficiary Name: Northbridge University Fees",
         "Bank Name: Example Bank UK", "SWIFT/BIC: EXMPGB2L", f"IBAN: {gb}", "Payment Reference: 20418837-FEES"]))
     truth["uk-tuition.pdf"] = {
-        "student_name": "Aarav Mehta", "student_id": "20418837", "invoice_number": "NBU-2027-00418",
+        "student_name": "Rohan Mehta", "student_id": "20418837", "invoice_number": "NBU-2027-00418",
         "amount_due": "19500.00", "currency": "GBP", "due_date": str(uk_due),
         "beneficiary_name": "Northbridge University Fees", "swift_bic": "EXMPGB2L", "iban": gb,
         "payment_reference": "20418837-FEES"}
@@ -123,20 +123,20 @@ def make_documents():
     def day(n):
         return f"{TODAY + timedelta(days=n):%d %B %Y}"
 
-    a2 = ["Remitter Name: Rajesh Rao", "Purpose: Education abroad, university tuition", "Amount: USD 15,000.00"]
-    offer = ["Course: MS Computer Science", "University: University of Example", "Decision: Offer of admission"]
+    a2 = ["Remitter Name: Rajesh Sharma", "Purpose: Education abroad, university tuition", "Amount: USD 15,000.00"]
+    offer = ["Course: MS Computer Science", "University: Example University", "Decision: Offer of admission"]
     files = {
-        "passport": ("Passport", ["Holder Name: Ananya Rao", "Nationality: Indian", f"Expiry Date: {day(2000)}"]),
-        "passport-expired": ("Passport", ["Holder Name: Ananya Rao", "Nationality: Indian", f"Expiry Date: {day(-40)}"]),
-        "pan-card": ("Permanent Account Number", ["Name: Rajesh Rao", "Number: not printed in this sample"]),
-        "form-a2": ("Form A2", [*a2, "Signature: Signed by Rajesh Rao"]),
+        "passport": ("Passport", ["Holder Name: Aarav Sharma", "Nationality: Indian", f"Expiry Date: {day(2000)}"]),
+        "passport-expired": ("Passport", ["Holder Name: Aarav Sharma", "Nationality: Indian", f"Expiry Date: {day(-40)}"]),
+        "pan-card": ("Permanent Account Number", ["Name: Rajesh Sharma", "Number: not printed in this sample"]),
+        "form-a2": ("Form A2", [*a2, "Signature: Signed by Rajesh Sharma"]),
         "form-a2-unsigned": ("Form A2", [*a2, "Signature: Not signed"]),
-        "offer-letter": ("Offer letter", ["Student Name: Ananya Rao", *offer]),
+        "offer-letter": ("Offer letter", ["Student Name: Aarav Sharma", *offer]),
         "offer-letter-other-student": ("Offer letter", ["Student Name: Kabir Singh", *offer]),
-        "bank-statement": ("Bank statement", ["Account Holder: Rajesh Rao", f"Statement From: {day(-95)}",
+        "bank-statement": ("Bank statement", ["Account Holder: Rajesh Sharma", f"Statement From: {day(-95)}",
                                               f"Statement To: {day(-5)}", "Bank: Example Bank India"]),
-        "relationship": ("Proof of relationship", ["Child Name: Ananya Rao", "Parent Name: Rajesh Rao", "Relationship: Father"]),
-        "loan-letter": ("Education loan sanction letter", ["Student Name: Ananya Rao", "Lender: Example Bank India"]),
+        "relationship": ("Proof of relationship", ["Child Name: Aarav Sharma", "Parent Name: Rajesh Sharma", "Relationship: Father"]),
+        "loan-letter": ("Education loan sanction letter", ["Student Name: Aarav Sharma", "Lender: Example Bank India"]),
     }
     for name, (title, rows) in files.items():
         pdf(folder / f"{name}.pdf", f"{title} (sample)",

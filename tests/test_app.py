@@ -18,10 +18,10 @@ from app.parsing import iban_ok, parse_amount, parse_currency, parse_date, swift
 
 FX = {"inr": {"USD": D("90"), "GBP": D("120"), "EUR": D("100")}, "date": "2026-12-15", "live": True}
 NOW = date(2026, 12, 16)
-PROFILE = {"name": "Ananya Rao", "destination": "US", "university": "University of Example", "fee_currency": "USD",
+PROFILE = {"name": "Aarav Sharma", "destination": "US", "university": "Example University", "fee_currency": "USD",
            "expected_fee": "15000"}
 DETAILS = {"amount": "15000", "currency": "USD", "due_date": "2027-01-29", "invoice_number": "INV-2027-001",
-           "university_name": "University of Example", "student_name": "Ananya Rao", "beneficiary_name": "Uni",
+           "university_name": "Example University", "student_name": "Aarav Sharma", "beneficiary_name": "Uni",
            "swift_bic": "EXMPUS33", "account_number": "000987654321", "payment_reference": "r"}
 EVERY = ["beneficiary", "pan", "a2", "invoice", "offer", "passport", "funds", "relation"]
 
@@ -153,12 +153,33 @@ class Api(unittest.TestCase):
             self.assertIn("INV-2027-001", "".join(p.get_text() for p in doc))
         pid = self.pay(n)["journey"]["payment"]["id"]
         self.call("POST", f"/payments/{pid}/advance", 409, json={"to": "completed"})  # no skipping
-        for to in ("ready_for_review", "submitted", "processing", "completed"):
+        self.call("POST", f"/payments/{pid}/advance", 409, json={"to": "processing"})  # the bank must decide first
+        for to in ("ready_for_review", "submitted", "approved", "processing", "completed"):
             self.call("POST", f"/payments/{pid}/advance", json={"to": to})
         done = self.call("GET", f"/payments/{pid}").json()
         self.assertEqual([e["status"] for e in done["events"]],
-                         ["draft", "ready_for_review", "submitted", "processing", "completed"])
+                         ["draft", "ready_for_review", "submitted", "approved", "processing", "completed"])
         self.call("POST", f"/payments/{pid}/advance", 409, json={"to": "cancelled"})
+
+    def test_bank_can_ask_for_changes_or_reject(self):
+        n, _ = self.prepare()
+        pid = self.pay(n)["journey"]["payment"]["id"]
+        for to in ("ready_for_review", "submitted"):
+            self.call("POST", f"/payments/{pid}/advance", json={"to": to})
+        j = self.call("POST", f"/payments/{pid}/advance", json={"to": "changes_requested", "note": "Proof of funds needed"}).json()
+        self.assertEqual(j["payment"]["events"][-1]["note"], "Proof of funds needed")
+        self.call("PUT", f"/invoices/{n}", 409, json=DETAILS)  # still locked until it is cancelled
+        self.call("POST", f"/payments/{pid}/advance", json={"to": "cancelled"})
+        self.call("PUT", f"/invoices/{n}", json=DETAILS)
+        self.call("POST", "/documents/check", json={"invoice_id": n, "ready": EVERY})  # editing resets bank verification
+        pid = self.pay(n, "second-key-1")["journey"]["payment"]["id"]
+        for to in ("ready_for_review", "submitted", "rejected"):
+            j = self.call("POST", f"/payments/{pid}/advance", json={"to": to}).json()
+        self.assertIsNone(j["payment"])  # a rejected payment no longer locks the invoice
+        self.call("PUT", f"/invoices/{n}", json=DETAILS)
+        self.call("POST", "/documents/check", json={"invoice_id": n, "ready": EVERY})
+        self.pay(n, "third-key-12")  # the student can try again
+        self.call("POST", f"/payments/{pid}/advance", 409, json={"to": "approved"})
 
     def test_unready_payment_is_refused(self):
         n, _ = self.prepare(ready=["pan"])
@@ -269,12 +290,25 @@ class WithAI(unittest.TestCase):
         self.pdf = (ROOT / "samples/uk-tuition.pdf").read_bytes()
 
     def test_invented_value_is_flagged(self):
-        raw = {"student_name": "Aarav Mehta", "swift_bic": "FAKEGB2L", "amount_due": "GBP 19,500.00"}
+        raw = {"student_name": "Rohan Mehta", "swift_bic": "FAKEGB2L", "amount_due": "GBP 19,500.00"}
         with reply(json.dumps(raw)) as post:
             f = extract.extract(self.pdf)["fields"]
         self.assertEqual([f[k]["status"] for k in ("student_name", "swift_bic", "iban")], ["found", "check", "missing"])
         self.assertEqual((f["amount_due"]["value"], f["currency"]["value"]), ("19500.00", "GBP"))
         self.assertEqual(post.call_args.kwargs["json"]["reasoning_format"], "hidden")
+
+    def test_rejected_key_is_reported_once_and_then_skipped(self):
+        try:
+            with reply("", 401) as post:
+                with self.assertRaises(llm.LLMError):
+                    llm.chat([{"role": "user", "content": "x"}])
+            self.assertEqual(post.call_count, 1)  # the backup model is not tried with the same key
+            self.assertIn("rejected", llm.problem())
+            with reply("hi") as post, self.assertRaises(llm.LLMError):
+                llm.chat([{"role": "user", "content": "x"}])
+            post.assert_not_called()  # skipped, so screens stay fast
+        finally:
+            llm._hold(0)
 
     def test_unmarked_documents_never_reach_the_ai(self):
         for file in (self.pdf, (ROOT / "samples/australia-photo.png").read_bytes()):
@@ -284,9 +318,9 @@ class WithAI(unittest.TestCase):
 
     def test_document_facts_must_be_printed(self):
         file = (ROOT / "samples/documents/passport-expired.pdf").read_bytes()
-        with reply(json.dumps({"type": "passport", "person_name": "Ananya Rao", "expiry_date": "01 January 2040"})):
+        with reply(json.dumps({"type": "passport", "person_name": "Aarav Sharma", "expiry_date": "01 January 2040"})):
             kind, facts = documents.read(file)
-        self.assertEqual((kind, facts["person_name"], facts["expiry_date"]), ("passport", "Ananya Rao", ""))
+        self.assertEqual((kind, facts["person_name"], facts["expiry_date"]), ("passport", "Aarav Sharma", ""))
         result = documents.review("passport", {"passport": facts}, plan.Profile(**PROFILE), "family", NOW)
         self.assertEqual(result["status"], "check")
         with reply('{"type": "other"}'), self.assertRaises(documents.DocumentError):

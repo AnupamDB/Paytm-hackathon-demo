@@ -1,0 +1,43 @@
+{
+ "date": "2026-12-19",
+ "accuracy": {
+  "right": 49,
+  "total": 49,
+  "files": [
+   {
+    "name": "us-tuition.pdf",
+    "right": 10,
+    "total": 10,
+    "engine": "ai"
+   },
+   {
+    "name": "uk-tuition.pdf",
+    "right": 10,
+    "total": 10,
+    "engine": "ai"
+   },
+   {
+    "name": "us-statement.pdf",
+    "right": 10,
+    "total": 10,
+    "engine": "ai"
+   },
+   {
+    "name": "germany-wrong-iban.pdf",
+    "right": 9,
+    "total": 9,
+    "engine": "ai"
+   },
+   {
+    "name": "australia-photo.png",
+    "right": 10,
+    "total": 10,
+    "engine": "ai"
+   }
+  ]
+ },
+ "tests": {
+  "ran": 33,
+  "passed": true
+ }
+}

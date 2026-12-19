@@ -28,6 +28,7 @@ Language = Literal["English", "Hindi", "Hinglish"]
 async def lifespan(_):
     db.init()
     Thread(target=rates.get_rates, daemon=True).start()  # so the first student does not wait
+    Thread(target=llm.check, daemon=True).start()
     yield
 
 
@@ -98,7 +99,7 @@ def journey(con, sid: int) -> dict:
                           "extraction": json.loads(row["extraction"]) if row["extraction"] else None,
                           "details": json.loads(row["details"]) if row["details"] else None}
         out["payment"] = next((p for p in out["payments"]
-                               if p["invoice_id"] == row["id"] and p["status"] != "cancelled"), None)
+                               if p["invoice_id"] == row["id"] and p["status"] not in ("cancelled", "rejected")), None)
         if row["details"]:
             out["plan"] = load_plan(con, sid, row)[1]
     return out
@@ -106,7 +107,8 @@ def journey(con, sid: int) -> dict:
 
 @app.get("/api/status")
 def status():
-    return {"ai": llm.available(), "service": "Groq" if llm.on_groq() else "a local model"}
+    return {"ai": llm.available() and not llm.problem(), "service": "Groq" if llm.on_groq() else "a local model",
+            "problem": llm.problem()}
 
 
 @app.post("/api/students", status_code=201)
@@ -309,7 +311,8 @@ def read_payment(sid: Student, payment_id: int):
 
 
 class AdvanceRequest(BaseModel):
-    to: Literal["ready_for_review", "submitted", "processing", "completed", "cancelled"]
+    to: Literal["ready_for_review", "submitted", "approved", "changes_requested", "rejected", "processing", "completed", "cancelled"]
+    note: str = Field(default="", max_length=200)
 
 
 @app.post("/api/payments/{payment_id}/advance")
@@ -320,7 +323,7 @@ def advance(sid: Student, payment_id: int, body: AdvanceRequest):
             current = load_plan(con, sid, get_invoice(con, sid, row["invoice_id"]))[1]
             if current["status"] != "ready":
                 raise HTTPException(409, "This payment is no longer ready. First: " + current["next_steps"][0])
-        payments.advance(con, row, body.to)
+        payments.advance(con, row, body.to, body.note)
         return journey(con, sid)
 
 

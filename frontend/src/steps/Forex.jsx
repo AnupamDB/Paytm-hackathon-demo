@@ -54,7 +54,7 @@ export default function Forex({ journey, setJourney, next, back }) {
 
   return (
     <>
-      <Heading title="What it costs in rupees">
+      <Heading who={["calc"]} title="What it costs in rupees">
         {plan.currency} {num(plan.amount)} × ₹{Number(plan.mid_rate).toFixed(2)} is {inr(best.at_mid_market)} at the mid-market rate. Providers add to that.
       </Heading>
       <Section wide title={`Choosing well saves ${inr(worst.cost - best.cost)}`} note="These three quotes are simulated. No real provider is connected.">

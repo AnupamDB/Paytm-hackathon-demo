@@ -83,7 +83,7 @@ export default function Invoice({ journey, setJourney, status, preview, setPrevi
 
   return (
     <>
-      <Heading title="Add your university invoice">Upload it, then compare what was read with the original.</Heading>
+      <Heading who={["ai", "you"]} title="Add your university invoice">Upload it, then compare what was read with the original.</Heading>
       <Section title="Upload" note="PDF or photo, up to 8 MB.">
         <label
           onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
@@ -94,7 +94,7 @@ export default function Invoice({ journey, setJourney, status, preview, setPrevi
           <b className="text-brand underline">Choose an invoice</b> or drop it here
         </label>
         <p className="my-3 text-[15px] text-soft">
-          {status && (status.ai ? `The invoice is sent to ${status.service} to be read. ` : "No AI key is set, so only simple invoices can be read. ")}
+          {status && (status.ai ? `The invoice is sent to ${status.service} to be read. ` : status.problem ? `${status.problem} Simple rules are used instead, so check every field. ` : "No AI key is set, so only simple invoices can be read. ")}
           The file is deleted from this server once it is read. The details you confirm are kept until you delete your data.
         </p>
         <div className="flex flex-wrap items-center gap-2">

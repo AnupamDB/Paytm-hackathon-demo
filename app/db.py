@@ -24,10 +24,11 @@ CREATE TABLE IF NOT EXISTS payments (
     invoice_id INTEGER NOT NULL REFERENCES invoices ON DELETE CASCADE,
     idempotency_key TEXT NOT NULL, request TEXT NOT NULL, fingerprint TEXT NOT NULL,
     status TEXT NOT NULL, snapshot TEXT NOT NULL, UNIQUE (student_id, idempotency_key));
-CREATE UNIQUE INDEX IF NOT EXISTS one_live_payment ON payments (student_id, fingerprint) WHERE status != 'cancelled';
+DROP INDEX IF EXISTS one_live_payment;
+CREATE UNIQUE INDEX one_live_payment ON payments (student_id, fingerprint) WHERE status NOT IN ('cancelled', 'rejected');
 CREATE TABLE IF NOT EXISTS payment_events (
     id INTEGER PRIMARY KEY, payment_id INTEGER NOT NULL REFERENCES payments ON DELETE CASCADE,
-    status TEXT NOT NULL, at TEXT NOT NULL);
+    status TEXT NOT NULL, at TEXT NOT NULL, note TEXT NOT NULL DEFAULT '');
 """
 
 
@@ -59,4 +60,7 @@ def init() -> None:
     path().parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(path())
     con.executescript(SCHEMA)
+    if "note" not in [r[1] for r in con.execute("PRAGMA table_info(payment_events)")]:  # older databases
+        con.execute("ALTER TABLE payment_events ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+        con.commit()
     con.close()

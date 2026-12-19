@@ -23,10 +23,25 @@ export function Section({ title, note, wide, children }) {
   );
 }
 
-export function Heading({ title, children, aside }) {
+const WHO = {
+  ai: ["AI reads", "bg-brand-pale text-brand"], explain: ["AI explains", "bg-brand-pale text-brand"],
+  calc: ["Code calculates", "bg-ok-pale text-ok"], check: ["Code checks", "bg-ok-pale text-ok"],
+  you: ["You confirm", "bg-page text-ink"], bank: ["Bank decides", "bg-sun/40 text-ink"],
+};
+/** Small labels saying who is responsible for this step: the AI, fixed code, you or the bank. */
+export function Who({ roles }) {
+  return (
+    <ul aria-label="Who does what on this step" className="mb-3 flex flex-wrap gap-2">
+      {roles.map((r) => <li key={r} className={`rounded-full px-3 py-0.5 text-sm font-semibold ${WHO[r][1]}`}>{WHO[r][0]}</li>)}
+    </ul>
+  );
+}
+
+export function Heading({ title, children, aside, who }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4 pt-6 pb-5 sm:pt-8 sm:pb-6">
       <div className="max-w-2xl">
+        {who && <Who roles={who} />}
         <h1 tabIndex={-1} className="text-3xl leading-tight font-bold tracking-tight text-balance sm:text-4xl">{title}</h1>
         <p className="mt-2 text-lg leading-snug text-soft">{children}</p>
       </div>

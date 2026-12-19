@@ -25,7 +25,7 @@ export default function Plan({ journey, setJourney, language, next, back }) {
 
   return (
     <>
-      <Heading title="Your payment plan">
+      <Heading who={["explain", "check"]} title="Your payment plan">
         {plan.chosen ? `Paying with ${plan.chosen.provider}.` : "No provider chosen yet."} Keep this page as your guide until the university confirms.
       </Heading>
       <div className={`mb-8 rounded-xl p-5 sm:p-6 ${PANEL[tone]}`}>

@@ -53,8 +53,8 @@ export default function Upload({ invoiceId, payer, funding, status, onChange, bu
       <Message tone={busy ? "info" : "good"}>{busy || done}</Message>
       {errors.map((e) => <Message key={e} tone="bad">{e}</Message>)}
       <p className="mt-3 text-sm text-soft">
-        {status && (status.ai ? `The text is sent to ${status.service} to be read. ` : "No AI key is set, so simple label matching is used. ")}
-        Files are not saved, only the details needed for these checks. The samples belong to the demo student, Ananya Rao.
+        {status && (status.ai ? `The text is sent to ${status.service} to be read. ` : status.problem ? `${status.problem} Simple label matching is used instead. ` : "No AI key is set, so simple label matching is used. ")}
+        Files are not saved, only the details needed for these checks. The samples belong to the demo student, Aarav Sharma.
       </p>
     </Section>
   );
