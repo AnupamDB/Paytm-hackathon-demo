@@ -343,8 +343,9 @@ class Question(BaseModel):
 @app.post("/api/ask")
 def ask(sid: Student, body: Question):
     with db.transaction() as con:
-        current = journey(con, sid)["plan"]
-    return assistant.ask(body.question, [t.model_dump() for t in body.history], current, body.language)
+        out = journey(con, sid)
+    settings = out["invoice"]["settings"] if out["invoice"] else None
+    return assistant.ask(body.question, [t.model_dump() for t in body.history], out["plan"], body.language, settings)
 
 
 app.mount("/samples", StaticFiles(directory=ROOT / "samples"), name="samples")

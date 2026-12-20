@@ -2,18 +2,8 @@
 import re
 from decimal import Decimal as D
 
-from . import llm
-
-FACTS = """\
-- LRS lets each resident individual send up to US$250,000 abroad per financial year (April to March). Studies abroad is covered. PAN is mandatory. (RBI FAQ)
-- TCS on education payments is 2% of only the part above Rs 10 lakh per payer per financial year, from 1 April 2026. It is nil when the money comes from an education loan from a specified financial institution.
-- TCS is not a fee. It is tax collected in advance, and the payer claims it as credit or refund in their income tax return.
-- GST is 18% of a small taxable value set by slabs, not 18% of the amount sent. GST also applies to the bank's fee.
-- Forex margin is the gap between the mid-market rate and the rate the provider gives. It is a real cost even when the fee is zero.
-- Overseas correspondent banks can deduct charges on the way. Ask the provider for the "OUR" charge option so the university gets the full amount.
-- Only PAN and Form A2 are required under RBI rules. Banks commonly ask for the other documents on the checklist, so never call those mandatory.
-- Fraudsters send fake invoices with changed bank details. Confirm account details on the university's official portal before paying.
-- EduForex AI plans payments only. It does not hold or send money. The provider quotes are made-up demo quotes."""
+from . import llm, mcp_tools
+from .facts import FACTS, TOPICS
 
 SYSTEM = """You help Indian students and parents understand an overseas education payment.
 Use only the FACTS and PLAN below. If they do not answer the question, say so and suggest asking the bank or university.
@@ -69,26 +59,6 @@ def figures(text: str) -> set[int]:
     return found
 
 
-TOPICS = (
-    (("tcs", "tax collected", "refund"),
-     "TCS on education payments is 2% of only the part above Rs 10 lakh that one payer sends in a financial year. "
-     "It is nil for money from an education loan. It is not a fee: the payer claims it in their income tax return."),
-    (("gst",), "GST is 18% of a small taxable value set by slabs, not 18% of the amount you send. "
-               "It also applies to the provider's fee."),
-    (("document", "paper", "form a2"),
-     "RBI requires PAN and a purpose declaration in Form A2. Banks also commonly ask for the invoice, offer letter "
-     "and passport. Your checklist has the full list."),
-    (("fraud", "scam", "safe", "fake"),
-     "Confirm the account details on the university's official portal before paying. Be suspicious if an email says "
-     "the bank details have changed."),
-    (("limit", "lrs", "250"), "Under LRS, each resident individual can send up to US$250,000 abroad per financial "
-                              "year. PAN is mandatory."),
-    (("margin", "mid-market", "hidden", "rate", "cheap", "quote", "cost"),
-     "Forex margin is the gap between the mid-market rate and the rate you are given. It is a real cost even when "
-     "the fee is zero, so compare total cost, not fees."),
-)
-
-
 def offline_answer(question: str, plan: dict | None) -> str:
     q = question.lower()
     if plan and "next" in q:
@@ -127,11 +97,30 @@ def summarise(plan: dict, language: str) -> dict:
     return {"text": plain_summary(plan), "ai": False}
 
 
-def ask(question: str, history: list[dict], plan: dict | None, language: str) -> dict:
+def tool_answer(call: dict) -> str:
+    """A saved-style answer built only from the tool's own words, for when the AI is unavailable."""
+    r = call["result"]
+    if call["tool"] == "rules_and_facts":
+        return r["facts"]
+    if call["tool"] == "document_checklist":
+        return "Your checklist: " + "; ".join(d["name"] for d in r["documents"]) + ". Only PAN and Form A2 are required by RBI."
+    best = r["quotes"][0]
+    return (f"The cheapest of the three demo providers is {best['provider']}: total cost {inr(best['cost'])}, "
+            f"TCS {inr(best['tcs'])}, cash needed {inr(best['cash_needed'])}. These are simulated quotes.")
+
+
+def ask(question: str, history: list[dict], plan: dict | None, language: str, settings: dict | None = None) -> dict:
     context = describe(plan)
+    call = mcp_tools.use(question, plan, settings)
+    failed = "error" in call
+    used = [] if failed else [{"tool": call["tool"], "args": call["args"]}]
+    if not failed:
+        context += "\n\nTOOL RESULT (from the EduForex MCP server; quote it exactly):\n" + mcp_tools.describe(call)
     system = SYSTEM.format(language=language, facts=FACTS, plan=context)
     try:
         answer = llm.chat([{"role": "system", "content": system}, *history, {"role": "user", "content": question}])
     except llm.LLMError as e:
-        return {"answer": offline_answer(question, plan), "notice": f"{e} This is a saved answer.", "unverified": []}
-    return {"answer": answer, "notice": None, "unverified": unverified(answer, context, FACTS, question)}
+        return {"answer": offline_answer(question, plan) if failed or call["result"].get("topic") == "general" else tool_answer(call),
+                "notice": f"{e} This is a saved answer.", "unverified": [], "tools": used}
+    notice = f"The EduForex tool could not be reached ({call['error']}), so this answer has no tool result." if failed else None
+    return {"answer": answer, "notice": notice, "unverified": unverified(answer, context, FACTS, question), "tools": used}

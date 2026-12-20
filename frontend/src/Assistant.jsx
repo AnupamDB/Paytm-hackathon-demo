@@ -23,7 +23,7 @@ export default function Assistant({ language, open, close }) {
     setTurns(asked);
     try {
       const r = await ask({ question, history, language });
-      setTurns([...asked, { role: "assistant", content: r.answer, note: warning(r) }]);
+      setTurns([...asked, { role: "assistant", content: r.answer, note: warning(r), tools: r.tools }]);
     } catch (e) {
       setTurns([...asked, { role: "assistant", content: e.message, failed: true }]);
     }
@@ -46,7 +46,13 @@ export default function Assistant({ language, open, close }) {
         )}
         {turns.map((t, i) => (
           <p key={i} className={`w-fit rounded-2xl px-4 py-2.5 whitespace-pre-wrap wrap-anywhere ${t.role === "user" ? "ml-auto max-w-[85%] bg-brand text-white" : "bg-page"}`}>
-            {t.content}{t.note && <span className="mt-1 block text-sm text-warn">{t.note}</span>}
+            {t.content}
+            {t.tools?.map((c) => (
+              <span key={c.tool} title={JSON.stringify(c.args)} className="mt-2 flex w-fit items-center gap-1.5 rounded-full border border-brand/30 bg-brand-pale px-2.5 py-0.5 text-xs font-semibold text-brand">
+                <span aria-hidden className="size-1.5 rounded-full bg-brand" />Answered with the EduForex MCP tool <code>{c.tool}</code>
+              </span>
+            ))}
+            {t.note && <span className="mt-1 block text-sm text-warn">{t.note}</span>}
           </p>
         ))}
         {busy && <p className="w-fit rounded-2xl bg-page px-4 py-2.5">Thinking…</p>}

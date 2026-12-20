@@ -50,6 +50,10 @@ export default function Upload({ invoiceId, payer, funding, status, onChange, bu
         <span className="text-soft">or try a faulty one:</span>
         {FAULTY.map(([file, label]) => <Button key={file} disabled={!!busy} small onClick={() => check([file])}>{label}</Button>)}
       </div>
+      <p className="mt-3 text-soft">Want to upload them yourself? Download Aarav's correct documents:{" "}
+        {["passport", "pan-card", "form-a2", "offer-letter", "bank-statement", "relationship", "loan-letter"].map((n) =>
+          <a key={n} href={`/samples/documents/${n}.pdf`} download className="mr-2 font-semibold text-brand underline">{n}</a>)}
+        <br />All of them are also in the <b>samples/aarav-correct</b> folder.</p>
       <Message tone={busy ? "info" : "good"}>{busy || done}</Message>
       {errors.map((e) => <Message key={e} tone="bad">{e}</Message>)}
       <p className="mt-3 text-sm text-soft">

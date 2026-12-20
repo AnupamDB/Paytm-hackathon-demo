@@ -16,6 +16,12 @@ from app import assistant, calc, documents, extract, llm, plan, rates
 from app.main import ROOT, app
 from app.parsing import iban_ok, parse_amount, parse_currency, parse_date, swift_ok
 
+import asyncio
+
+from mcp import Client
+
+from app.mcp_server import mcp as eduforex_mcp
+
 FX = {"inr": {"USD": D("90"), "GBP": D("120"), "EUR": D("100")}, "date": "2026-12-15", "live": True}
 NOW = date(2026, 12, 16)
 PROFILE = {"name": "Aarav Sharma", "destination": "US", "university": "Example University", "fee_currency": "USD",
@@ -241,6 +247,14 @@ class Api(unittest.TestCase):
         self.pay(n)
         self.add(n, "passport", 409)  # locked by the payment
 
+    def test_aarav_correct_folder_uploads_pass(self):
+        n, _ = self.prepare(ready=["beneficiary", "invoice"])
+        folder = ROOT / "samples/aarav-correct"
+        for path in sorted(folder.glob("[1-6]-*.pdf")):
+            j = self.call("POST", "/documents/upload", data={"invoice_id": n}, files={"file": (path.name, path.read_bytes())}).json()
+        self.assertEqual([i for i, d in self.items(j).items() if d["check"] and d["check"]["status"] != "passed"], [])
+        self.assertEqual(j["plan"]["status"], "ready")
+
     def test_bad_documents_block_even_when_ticked(self):
         n, _ = self.prepare()
         for name, item in (("passport-expired", "passport"), ("form-a2-unsigned", "a2"), ("offer-letter-other-student", "offer")):
@@ -251,6 +265,14 @@ class Api(unittest.TestCase):
             self.assertNotIn("Kabir", json.dumps(j["plan"]["next_steps"]))
             j = self.call("DELETE", f"/documents/{n}/{item}").json()
             self.assertEqual(j["plan"]["status"], "ready")  # removing the file returns to the tick
+
+    def test_ask_endpoint_reports_the_mcp_tool_used(self):
+        n, _ = self.prepare()
+        with patch.object(llm, "chat", side_effect=llm.LLMError("off")):
+            r = self.call("POST", "/ask", json={"question": "Which provider is cheapest?"}).json()
+            plain = self.call("POST", "/ask", json={"question": "What should I do next?"}).json()
+        self.assertEqual([t["tool"] for t in r["tools"]], ["compare_forex_quotes"])
+        self.assertEqual([x["tool"] for x in plain["tools"]], ["rules_and_facts"])
 
     def test_results_follow_changes_to_the_payer(self):
         n, _ = self.prepare()
@@ -354,7 +376,7 @@ class WithAI(unittest.TestCase):
     def test_answers_flag_new_figures_and_hide_names(self):
         with patch.object(rates, "get_rates", lambda: FX):
             p = build(student_name="Secret Name")
-        with reply("TCS starts above ₹10 lakh. You could save ₹45,678.") as post:
+        with patch.object(rates, "get_rates", lambda: FX), reply("TCS starts above ₹10 lakh. You could save ₹45,678.") as post:
             r = assistant.ask("Explain TCS", [], p, "English")
             summary = assistant.summarise(p, "English")
         self.assertEqual(r["unverified"], [45678])
@@ -362,6 +384,76 @@ class WithAI(unittest.TestCase):
         sent = json.dumps(post.call_args.kwargs["json"])
         for secret in ("Secret Name", "000987654321", "EXMPUS33"):
             self.assertNotIn(secret, sent)
+
+    def test_assistant_gets_figures_through_mcp_not_from_the_model(self):
+        with patch.object(rates, "get_rates", lambda: FX):
+            p = build()
+            with patch.object(llm, "chat", side_effect=llm.LLMError("off")):
+                r = assistant.ask("Which provider is cheapest?", [], p, "English", {"already_sent_inr": "0", "payer": "family"})
+                none = assistant.ask("What should I do next?", [], p, "English")
+        self.assertEqual([t["tool"] for t in r["tools"]], ["compare_forex_quotes"])
+        self.assertIn(p["quotes"][0]["provider"], r["answer"])
+        self.assertIn("simulated", r["answer"])
+        self.assertEqual([x["tool"] for x in none["tools"]], ["rules_and_facts"])
+        self.assertIn("Your next step", none["answer"])  # a plan question, so the saved answer uses the plan
+
+    def test_ai_is_given_the_tool_result_and_no_names(self):
+        with patch.object(rates, "get_rates", lambda: FX):
+            p = build(student_name="Secret Name")
+            with reply("The cheapest is shown below.") as post:
+                r = assistant.ask("Which provider is cheapest?", [], p, "English", {})
+        sent = json.dumps(post.call_args.kwargs["json"])
+        self.assertIn("TOOL RESULT", sent)
+        self.assertNotIn("Secret Name", sent)
+        self.assertEqual(r["tools"][0]["tool"], "compare_forex_quotes")
+
+class McpServer(unittest.TestCase):
+    def call(self, tool, args):
+        async def go():
+            async with Client(eduforex_mcp) as c:
+                return await c.call_tool(tool, args)
+        return asyncio.run(go())
+
+    def test_only_safe_tools_are_offered(self):
+        async def go():
+            async with Client(eduforex_mcp) as c:
+                return sorted(t.name for t in (await c.list_tools()).tools)
+        self.assertEqual(asyncio.run(go()), ["check_sample_document", "compare_forex_quotes", "document_checklist", "list_sample_documents", "rules_and_facts"])
+
+    def test_quotes_match_the_web_app_maths(self):
+        with patch("app.rates.get_rates", return_value={"inr": {"USD": D("90"), **{c: D("90") for c in ("GBP", "EUR")}}, "date": "2026-01-01", "live": False}):
+            r = self.call("compare_forex_quotes", {"amount": "15000", "currency": "USD"})
+        out = json.loads(r.content[0].text)
+        self.assertFalse(r.is_error)
+        expected = calc.all_quotes(D("15000"), D("90"), D(0), False)[0]
+        self.assertEqual((out["cheapest"], D(out["quotes"][0]["cash_needed"])), (expected["provider"], expected["cash_needed"]))
+        self.assertIn("Simulated", out["notice"])
+
+    def test_checklist_and_file_limits(self):
+        ids = [d["id"] for d in json.loads(self.call("document_checklist", {"payer": "family", "funding": "loan"}).content[0].text)["documents"]]
+        self.assertIn("loan", ids)
+        self.assertNotIn("funds", ids)
+        for bad in ("../.env", "../README.md", "C:/Windows/win.ini"):
+            self.assertTrue(self.call("check_sample_document", {"name": bad}).is_error, bad)
+
+    def test_reads_a_made_up_sample_and_never_judges_it(self):
+        with patch("app.llm.chat_json", side_effect=llm.LLMError("off")):
+            out = json.loads(self.call("check_sample_document", {"name": "aarav-correct/1-passport.pdf"}).content[0].text)
+        self.assertEqual(out["item"], "passport")
+        self.assertNotIn("compliant", json.dumps(out).replace("cannot approve a payment or declare compliance", ""))
+
+
+class EveryQuestionUsesATool(unittest.TestCase):
+    def test_routing_and_failure_are_visible(self):
+        from app import mcp_tools
+        self.assertEqual(mcp_tools.pick("Which provider is cheapest?"), "compare_forex_quotes")
+        self.assertEqual(mcp_tools.pick("What documents do I need?"), "document_checklist")
+        self.assertEqual(mcp_tools.pick("Is this invoice a scam?"), "rules_and_facts")
+        self.assertEqual(mcp_tools.pick("Which provider is cheapest?", has_plan=False), "rules_and_facts")
+        with patch.object(mcp_tools, "_call", side_effect=RuntimeError("down")):
+            r = assistant.ask("Is this invoice a scam?", [], None, "English")
+        self.assertIn("could not be reached", r["notice"])
+        self.assertEqual(r["tools"], [])
 
 
 if __name__ == "__main__":

@@ -142,6 +142,15 @@ def make_documents():
         pdf(folder / f"{name}.pdf", f"{title} (sample)",
             column(["MADE-UP DEMO DOCUMENT. Not real and not valid for any use.", "", *rows]))
 
+    # One folder with only Aarav's correct papers, ready to upload by hand.
+    import shutil
+    mine = OUT / "aarav-correct"
+    shutil.rmtree(mine, ignore_errors=True)
+    mine.mkdir()
+    shutil.copy(OUT / "us-tuition.pdf", mine / "0-invoice.pdf")
+    for i, name in enumerate(["passport", "pan-card", "form-a2", "offer-letter", "bank-statement", "relationship", "loan-letter"], 1):
+        shutil.copy(folder / f"{name}.pdf", mine / f"{i}-{name}.pdf")
+
 
 if __name__ == "__main__":
     main()
